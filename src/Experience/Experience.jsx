@@ -26,16 +26,53 @@ import Pause from "../assets/icons/Pause.svg";
 import Play from "../assets/icons/Play.svg";
 import Exit from "../assets/icons/Exit.svg";
 import Info from "../assets/icons/Info.svg";
-import Close from "../assets/icons/CLOSE.svg";
+import Close from "../assets/icons/Close2.svg";
 import Statue from "../assets/icons/statue.svg";
 import Statue2 from "../assets/icons/statue2.svg";
 import Explore from "../assets/icons/Explore.svg";
 import Next from "../assets/icons/NEXT.svg";
 import LeftArrow from "../assets/icons/Left.svg";
 import RightArrow from "../assets/icons/Right.svg";
-
+import InfoTablet from "../assets/icons/infotablet.svg";
 
 let globalAudio = null;
+
+// --------------------
+// SOUND EFFECTS — ALWAYS PLAY (independent of globalAudio)
+// --------------------
+const clickSound = new Audio("/audio/click.mp3");
+const popupSound = new Audio("/audio/popup.mp3");
+
+// Set faster response (less latency)
+clickSound.preload = "auto";
+popupSound.preload = "auto";
+clickSound.volume = 0.7;
+popupSound.volume = 0.8;
+
+// Prevent them from being blocked by globalAudio state
+let lastClick = 0;
+const playClick = () => {
+  const now = Date.now();
+  if (now - lastClick < 100) return; // debounce for spam protection
+  lastClick = now;
+  try {
+    const clone = clickSound.cloneNode(); // creates a new instance so it can overlap
+    clone.volume = 0.7;
+    clone.play().catch(() => {}); // no user gesture dependency
+  } catch (err) {
+    console.warn("Click sound failed:", err);
+  }
+};
+
+const playPopup = () => {
+  try {
+    const clone = popupSound.cloneNode(); // independent playback each time
+    clone.volume = 0.8;
+    clone.play().catch(() => {});
+  } catch (err) {
+    console.warn("Popup sound failed:", err);
+  }
+};
 
 // --------------------
 // INTRO OVERLAY (CROSSFADE + NAVIGATION ARROWS + FIXED BUTTON POSITIONING + HALO GLOW + NEXT PULSE + LOADER)
@@ -49,12 +86,12 @@ const IntroOverlay = ({ onExplore }) => {
   const [progress, setProgress] = useState(0); // loader state
   const { progress: sceneProgress } = useProgress(); // ✅ from Drei for actual scene load progress
   const [zooming, setZooming] = useState(false);
-  
+
   // ✨ Clamp helpers (percent-safe)
   const clampPct = (v) =>
     Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0));
   const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
-  
+
   // Animate loader from 0 → 100 once scene is fully loaded
   useEffect(() => {
     if (sceneProgress >= 100) {
@@ -272,7 +309,10 @@ const IntroOverlay = ({ onExplore }) => {
         <img
           src={Next}
           alt="Next"
-          onClick={handleNext}
+          onClick={() => {
+            playClick();
+            handleNext();
+          }}
           style={{
             position: "absolute",
             bottom: "25%",
@@ -323,7 +363,10 @@ const IntroOverlay = ({ onExplore }) => {
           <img
             src={Explore}
             alt="Explore"
-            onClick={handleExploreClick}
+            onClick={() => {
+              playClick();
+              handleExploreClick();
+            }}
             style={{
               width: "180px",
               height: "auto",
@@ -350,7 +393,10 @@ const IntroOverlay = ({ onExplore }) => {
         <img
           src={LeftArrow}
           alt="Previous"
-          onClick={handlePrev}
+          onClick={() => {
+            playClick();
+            handlePrev();
+          }}
           style={{
             position: "absolute",
             left: "10%",
@@ -538,11 +584,11 @@ const Scene = ({ isPaused, onArtworkSelect }) => {
         }
       });
     };
-    makeTransparent(mask, "#d5dc6f",0.9);
+    makeTransparent(mask, "#d5dc6f", 0.9);
     makeTransparent(spheres1, "#d1ffda", 0.9);
     makeTransparent(spheres2, "#ffcd97", 0.9);
     makeTransparent(arch, "#8295e2", 0.9);
-    makeTransparent(cube, "#44ffdd",0.9);
+    makeTransparent(cube, "#44ffdd", 0.9);
     makeTransparent(icosphere, "#fff5b1", 0.9);
     makeTransparent(icosphereStatic, "#d6b9ff", 0.9);
     makeTransparent(spheres1Static, "#8affc1", 0.9);
@@ -910,83 +956,76 @@ const Fireflies = ({ count = 400, area = 50, isPaused }) => {
 };
 
 // --------------------
-// INFO MODAL
+// INFO MODAL (SVG TABLET CENTERED + OFFSET CLOSE BUTTON)
 // --------------------
-const InfoModal = ({ onClose }) => (
-  <div
-    style={{
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%)",
-      width: "600px",
-      background: "rgba(255, 255, 255, 0.93)",
-      color: "#1c1c1c",
-      padding: "32px 40px",
-      borderRadius: "20px",
-      boxShadow: "0 8px 40px rgba(0,0,0,0.3)",
-      zIndex: 20,
-      fontFamily: "'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif",
-      backdropFilter: "blur(8px)",
-      textAlign: "left",
-    }}
-  >
-    <img
-      src={Close}
-      alt="Close"
-      onClick={onClose}
+const InfoModal = ({ onClose }) => {
+  // You can tweak these values to adjust size or position easily
+  const [size, setSize] = useState({ width: 1300, height: "auto" });
+  const [position, setPosition] = useState({ top: "50%", left: "50%" });
+  const [zooming, setZooming] = useState(false);
+
+  useEffect(() => {
+    setZooming(true);
+    const timer = setTimeout(() => setZooming(false), 1000); // 🕒 matches your statue transition duration
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div
       style={{
         position: "absolute",
-        top: "20px",
-        right: "20px",
-        width: "28px",
-        height: "28px",
-        cursor: "pointer",
-        filter: "invert(0)",
-      }}
-    />
-
-    <h2 style={{ fontSize: "1.8rem", fontWeight: "700", marginBottom: "16px" }}>
-      Exhibition Information
-    </h2>
-
-    <p
-      style={{
-        fontSize: "1rem",
-        lineHeight: "1.6",
-        marginBottom: "20px",
-        color: "#333",
+        top: position.top,
+        left: position.left,
+        transform: "translate(-50%, -50%)",
+        zIndex: 30,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexDirection: "column",
+        borderRadius: "20px",
+        padding: "20px",
       }}
     >
-      Welcome to the immersive virtual gallery — an exploration of technology,
-      identity, and transformation.
-    </p>
+      {/* ❌ Close Button (moved slightly to the right of the tablet) */}
+      <img
+        src={Close}
+        alt="Close"
+        onClick={onClose}
+        style={{
+          position: "absolute",
+          top: "0%",
+          right: "600px", // ✅ offset from the InfoTablet, not over it
+          transform: "translateY(-50%)",
+          width: "140px",
+          height: "140px",
+          cursor: "pointer",
+          filter: "drop-shadow(0 0 8px rgba(255,255,255,0.8))",
+          transition: "transform 0.2s ease",
+        }}
+        onMouseEnter={(e) =>
+          (e.currentTarget.style.transform = "translateY(-50%) scale(1.15)")
+        }
+        onMouseLeave={(e) =>
+          (e.currentTarget.style.transform = "translateY(-50%) scale(1.0)")
+        }
+      />
 
-    <h3
-      style={{
-        fontSize: "1.3rem",
-        fontWeight: "600",
-        marginTop: "16px",
-        marginBottom: "8px",
-      }}
-    >
-      Navigation Guide
-    </h3>
-    <ul
-      style={{
-        fontSize: "1rem",
-        lineHeight: "1.6",
-        color: "#333",
-        paddingLeft: "20px",
-      }}
-    >
-      <li>Click and drag to rotate the view</li>
-      <li>Scroll to zoom in or out</li>
-      <li>Click objects to explore their meaning</li>
-      <li>Toggle sound or pause at any time</li>
-    </ul>
-  </div>
-);
+      {/* 🖼 Info Tablet Image */}
+      <img
+        src={InfoTablet}
+        alt="Information Tablet"
+        style={{
+          width: size.width,
+          height: size.height,
+          objectFit: "contain",
+          filter: "drop-shadow(0 0 25px rgba(255, 255, 255, 0.25))",
+          transform: zooming ? "scale(1.05)" : "scale(1)",
+          transition: "transform 1s ease-in-out, filter 0.6s ease",
+        }}
+      />
+    </div>
+  );
+};
 
 // --------------------
 // BLUR OVERLAY
