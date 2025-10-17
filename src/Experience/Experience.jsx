@@ -27,6 +27,7 @@ import Play from "../assets/icons/Play.svg";
 import Exit from "../assets/icons/Exit.svg";
 import Info from "../assets/icons/Info.svg";
 import Close from "../assets/icons/Close2.svg";
+import Close2 from "../assets/icons/CLOSE.svg";
 import Statue from "../assets/icons/statue.svg";
 import Statue2 from "../assets/icons/statue2.svg";
 import Explore from "../assets/icons/Explore.svg";
@@ -37,44 +38,7 @@ import InfoTablet from "../assets/icons/infotablet.svg";
 
 let globalAudio = null;
 
-// --------------------
-// SOUND EFFECTS — ALWAYS PLAY (independent of globalAudio)
-// --------------------
-const clickSound = new Audio("/audio/click.mp3");
-const popupSound = new Audio("/audio/popup.mp3");
-
-// Set faster response (less latency)
-clickSound.preload = "auto";
-popupSound.preload = "auto";
-clickSound.volume = 0.7;
-popupSound.volume = 0.8;
-
-// Prevent them from being blocked by globalAudio state
-let lastClick = 0;
-const playClick = () => {
-  const now = Date.now();
-  if (now - lastClick < 100) return; // debounce for spam protection
-  lastClick = now;
-  try {
-    const clone = clickSound.cloneNode(); // creates a new instance so it can overlap
-    clone.volume = 0.7;
-    clone.play().catch(() => {}); // no user gesture dependency
-  } catch (err) {
-    console.warn("Click sound failed:", err);
-  }
-};
-
-const playPopup = () => {
-  try {
-    const clone = popupSound.cloneNode(); // independent playback each time
-    clone.volume = 0.8;
-    clone.play().catch(() => {});
-  } catch (err) {
-    console.warn("Popup sound failed:", err);
-  }
-};
-
-// --------------------
+//-------------------
 // INTRO OVERLAY (CROSSFADE + NAVIGATION ARROWS + FIXED BUTTON POSITIONING + HALO GLOW + NEXT PULSE + LOADER)
 // --------------------
 
@@ -309,10 +273,7 @@ const IntroOverlay = ({ onExplore }) => {
         <img
           src={Next}
           alt="Next"
-          onClick={() => {
-            playClick();
-            handleNext();
-          }}
+          onClick={handleNext}
           style={{
             position: "absolute",
             bottom: "25%",
@@ -363,10 +324,7 @@ const IntroOverlay = ({ onExplore }) => {
           <img
             src={Explore}
             alt="Explore"
-            onClick={() => {
-              playClick();
-              handleExploreClick();
-            }}
+            onClick={handleExploreClick}
             style={{
               width: "180px",
               height: "auto",
@@ -393,10 +351,7 @@ const IntroOverlay = ({ onExplore }) => {
         <img
           src={LeftArrow}
           alt="Previous"
-          onClick={() => {
-            playClick();
-            handlePrev();
-          }}
+          onClick={handlePrev}
           style={{
             position: "absolute",
             left: "10%",
@@ -486,7 +441,7 @@ const ArtworkModal = ({ artwork, onClose }) => {
       }}
     >
       <img
-        src={Close}
+        src={Close2}
         alt="Close"
         onClick={onClose}
         style={{
@@ -1188,7 +1143,6 @@ const Experience = () => {
   const [showInfo, setShowInfo] = useState(false);
   const [selectedArtwork, setSelectedArtwork] = useState(null);
   const [audioOn, setAudioOn] = useState(false);
-  const [isNight, setIsNight] = useState(false); // 🌞 day/night mode
   const audioRef = useRef(null);
 
   // ✅ SINGLETON AUDIO LOGIC — fully stable version
@@ -1318,7 +1272,8 @@ const Experience = () => {
 
           <Environment
             background
-            files="/Cubemap/qwantani_moonrise_puresky_1k.hdr"
+            files="/qwantani_moonrise_puresky_1k.hdr"
+      
           />
 
           <Scene isPaused={isPaused} onArtworkSelect={handleArtworkSelect} />
